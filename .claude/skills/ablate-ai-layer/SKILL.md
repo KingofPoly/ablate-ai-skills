@@ -1,6 +1,6 @@
 ---
 name: ablate-ai-layer
-description: Measure whether a repository's AI instructions still earn their place, by running the same real task many times with the layer intact and with it stripped, then grading every rule against what actually changed. Runs both arms itself in throwaway git worktrees and never touches the working tree. Agent-agnostic across CLAUDE.md, AGENTS.md, .claude/, .agents/, .cursor/rules, .clinerules, .windsurfrules and copilot-instructions. Use when the user wants to prune, audit, clean up, shrink or "delete" their CLAUDE.md, AGENTS.md, cursor rules, agent instructions or AI layer; when they ask whether their rules are still needed, whether their context is bloated, or what to cut; or when they mention ablating, ablation, or testing their agent without its instructions.
+description: Ablate AI instructions and propose verified diffs.
 ---
 
 # Ablate the AI layer
@@ -130,6 +130,26 @@ a test, then a hook, then an on-demand instruction, and only then an always-load
 line. Finish by re-running `map_layer.py` so the new always-loaded total sits next to
 the old one.
 
+## Patch proposals, not just ablations
+
+When the user asks for exact diffs to add or replace rules/skills/hooks, use the same
+duty to be exact: produce a unified diff, split it by filesystem scope, and prove it
+applies without touching live files.
+
+- Use `a/`/`b/` paths, 3 lines of context, one logical change per file/hunk.
+- Keep the policy detail in a non-always-loaded file; add only a short pointer to the
+  always-loaded rule/skill. Do not duplicate a long policy in every file.
+- Split diffs by root: files under the repo/vault and files outside it (e.g. a
+  Hermes-profile skill) need separate apply files and different `cd` roots. A single
+  diff with an outside-repo path will prompt `File to patch` and skip that hunk.
+- Verify before claiming success: `patch --dry-run -p1` from the correct root, then
+  apply to temp copies and `diff` the result against the proposed files. A clean
+  dry-run that prompts for a file is not clean.
+- Never apply live files without approval; label the proposal “not applied” and leave
+  the originals as the rollback.
+
+See `references/patch-proposals.md` for the command sequence and failure modes.
+
 ---
 
 ## Honest framing to give the user
@@ -154,3 +174,4 @@ the old one.
 - `scripts/run_ablation.py`: runs both arms and collects the diffs. `--help` lists
   every flag. Never read either script into context; only their output.
 - `references/comparison.md`: the grading rubric. Read it before Step 5.
+- `references/patch-proposals.md`: command sequence and failure modes for exact diff proposals.
